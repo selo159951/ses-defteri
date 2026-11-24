@@ -79,33 +79,110 @@ async function loadJobs() {
       filtered ? null : { label: t("browse"), onclick: browse }));
     if (q) window.semOffer?.(box, q); // no keyword hit: offer the search by meaning
   } else box.replaceChildren();
-  $("jobs").replaceChildren(...list.map((j) => jobRow(j, q)));
+  visibleJobs = list.map((j) => j.id);
+  renderJobList(list, q);
   renderBulk();
   if (!jobsLoaded) { jobsLoaded = true; if (list.length) fadeIn($("jobs")); }
 }
 
 /* star, tags, bulk selection */
-let checkedJobs = new Set(), allTags = [];
+let checkedJobs = new Set(), allTags = [], visibleJobs = [];
+let closedGroups = new Set();
+try { closedGroups = new Set(JSON.parse(localStorage.getItem("jobGroupsClosed") || "[]")); } catch {}
+
+/* Explorer-style date groups: Today, Yesterday, This week, Last week, This month, then one per month */
+function dateGroup(ts) {
+  const d = new Date(ts * 1000), now = new Date(), DAY = 864e5;
+  const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), x = d.getTime();
+  const week0 = day0 - ((now.getDay() + 6) % 7) * DAY; // Monday
+  if (x >= day0) return ["today", t("grp_today")];
+  if (x >= day0 - DAY) return ["yesterday", t("grp_yesterday")];
+  if (x >= week0) return ["week", t("grp_week")];
+  if (x >= week0 - 7 * DAY) return ["lastweek", t("grp_lastweek")];
+  if (x >= new Date(now.getFullYear(), now.getMonth(), 1).getTime()) return ["month", t("grp_month")];
+  const label = d.toLocaleDateString(LANG, { month: "long", year: "numeric" });
+  return [`m${d.getFullYear()}-${d.getMonth()}`, label.charAt(0).toLocaleUpperCase(LANG) + label.slice(1)];
+}
+
+function renderJobList(list, q) {
+  const ul = $("jobs");
+  if (!["new", "old"].includes($("jSort").value)) { ul.replaceChildren(...list.map((j) => jobRow(j, q))); return syncChecks(); } // groups only make sense by date
+  const groups = [];
+  for (const j of list) {
+    const [k, label] = dateGroup(j.created);
+    if (groups.at(-1)?.k !== k) groups.push({ k, label, jobs: [] });
+    groups.at(-1).jobs.push(j);
+  }
+  ul.replaceChildren(...groups.map((g) => groupNode(g, q)));
+  syncChecks();
+}
+
+function groupNode(g, q) {
+  const li = el("li", { className: "jgroup" + (closedGroups.has(g.k) ? " closed" : "") });
+  const cb = el("input", { type: "checkbox", className: "jcheck", title: t("grp_select") });
+  cb.dataset.ids = g.jobs.map((j) => j.id).join(" ");
+  cb.onchange = () => { setChecked(cb.dataset.ids.split(" "), cb.checked); };
+  const head = el("button", { className: "jghead", type: "button" }, ic("chevron-down"),
+    el("span", { textContent: g.label }), el("span", { className: "jgcount", textContent: g.jobs.length }));
+  head.setAttribute("aria-expanded", String(!closedGroups.has(g.k)));
+  head.onclick = () => {
+    const closed = li.classList.toggle("closed");
+    closed ? closedGroups.add(g.k) : closedGroups.delete(g.k);
+    head.setAttribute("aria-expanded", String(!closed));
+    try { localStorage.setItem("jobGroupsClosed", JSON.stringify([...closedGroups])); } catch {}
+  };
+  li.append(el("div", { className: "jgbar" }, cb, head, el("span", { className: "jgline" })),
+    el("ul", { className: "jgitems" }, ...g.jobs.map((j) => jobRow(j, q))));
+  return li;
+}
+
+function setChecked(ids, on) {
+  for (const id of ids) on ? checkedJobs.add(id) : checkedJobs.delete(id);
+  syncChecks(); renderBulk();
+}
+
+/* checkboxes follow checkedJobs without redrawing the list: rows, group boxes (all / some / none) */
+function syncChecks() {
+  const ul = $("jobs");
+  ul.classList.toggle("selecting", checkedJobs.size > 0);
+  for (const row of ul.querySelectorAll(".jrow")) {
+    const on = checkedJobs.has(row.dataset.id);
+    row.classList.toggle("sel", on);
+    row.querySelector(".jcheck").checked = on;
+  }
+  for (const cb of ul.querySelectorAll(".jgbar .jcheck")) {
+    const ids = cb.dataset.ids.split(" "), n = ids.filter((id) => checkedJobs.has(id)).length;
+    cb.checked = n === ids.length; cb.indeterminate = n > 0 && n < ids.length;
+  }
+}
 
 function renderBulk() {
-  const bar = $("bulkBar");
-  bar.hidden = !checkedJobs.size;
-  if (!checkedJobs.size) return;
+  const bar = $("bulkBar"), n = checkedJobs.size, total = visibleJobs.length;
+  bar.hidden = !total;
+  bar.classList.toggle("on", n > 0);
+  if (!total) return;
+  const all = el("input", { type: "checkbox", className: "jcheck", id: "jAll" });
+  all.checked = n > 0 && visibleJobs.every((id) => checkedJobs.has(id));
+  all.indeterminate = n > 0 && !all.checked;
+  all.onchange = () => { checkedJobs = new Set(all.checked ? visibleJobs : []); syncChecks(); renderBulk(); };
+  const lbl = el("label", { className: "bulkall", htmlFor: "jAll" }, all,
+    el("span", { textContent: n ? t("bulk_selected", { n }) : t("select_all") }));
+  if (!n) return bar.replaceChildren(lbl);
   const exp = el("button", { className: "small" }, icText("download", t("bulk_export")));
   exp.onclick = async () => {
     try { reportSaved(await call("export_jobs", [...checkedJobs], "docx", LANG)); } // one folder, every edited transcript as .docx
     catch (e) { toast(t("export_failed") + (e?.message || e)); }
   };
-  const del = el("button", { className: "small" }, icText("trash", t("delete")));
+  const del = el("button", { className: "small danger" }, icText("trash", t("delete")));
   del.onclick = async () => {
     if (!confirm(t("bulk_delete_confirm", { n: checkedJobs.size }))) return;
     try { await call("delete_jobs", [...checkedJobs]); } catch (e) { toast((e?.message || e)); return; }
-    checkedJobs.clear(); renderBulk(); loadJobs();
+    checkedJobs.clear(); loadJobs();
   };
-  const clr = el("button", { className: "small", textContent: t("bulk_clear") });
-  clr.onclick = () => { checkedJobs.clear(); renderBulk(); loadJobs(); };
-  bar.replaceChildren(el("span", { className: "bulkn", textContent: t("bulk_selected", { n: checkedJobs.size }) }),
-    el("span", { className: "spacer" }), exp, del, clr);
+  const clr = el("button", { className: "small icon", title: t("bulk_clear") }, ic("x"));
+  clr.setAttribute("aria-label", t("bulk_clear"));
+  clr.onclick = () => { checkedJobs.clear(); syncChecks(); renderBulk(); };
+  bar.replaceChildren(lbl, el("span", { className: "spacer" }), exp, del, clr);
 }
 
 /* the tags of one recording: chips in the row, edited through an input with the existing tags as suggestions */
@@ -202,9 +279,11 @@ function jobRow(j, q) {
     res.onclick = () => resume(j.id);
     btns.prepend(res);
   }
-  const cb = el("input", { type: "checkbox", className: "jcheck", checked: checkedJobs.has(j.id) });
-  cb.onchange = () => { cb.checked ? checkedJobs.add(j.id) : checkedJobs.delete(j.id); renderBulk(); };
-  return el("li", {}, cb, info, btns);
+  const cb = el("input", { type: "checkbox", className: "jcheck", checked: checkedJobs.has(j.id), title: t("select_one") });
+  cb.onchange = () => setChecked([j.id], cb.checked);
+  const row = el("li", { className: "jrow" + (checkedJobs.has(j.id) ? " sel" : "") }, cb, info, btns);
+  row.dataset.id = j.id;
+  return row;
 }
 $("jq").oninput = () => { clearTimeout(jobsTimer); jobsTimer = setTimeout(loadJobs, 250); };
 for (const id of ["jStatus", "jLang", "jStar", "jTag", "jSort"]) $(id).onchange = loadJobs;

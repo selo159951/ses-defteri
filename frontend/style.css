@@ -30,7 +30,9 @@ button.small.icon { padding:5px 8px; }
 .listhead h2 { margin:0; } #jobCount { color:var(--muted); font-weight:normal; }
 #jobFilters { display:flex; flex-wrap:wrap; gap:8px; } #jq { width:280px; }
 #jobs { list-style:none; padding:0; margin:12px 0; }
-#jobs li { padding:10px 4px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; }
+#jobs .jrow { padding:10px 10px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; border-radius:8px; transition:background .15s; }
+#jobs .jrow:hover { background:var(--card); }
+#jobs .jrow.sel { background:var(--s0); border-bottom-color:transparent; }
 .jinfo { flex:1; min-width:0; } .jbtns { display:flex; gap:6px; }
 .jtitle { color:var(--accent); font-weight:600; }
 .jmeta { font-size:14px; color:var(--muted); }
@@ -50,7 +52,31 @@ button.small.icon { padding:5px 8px; }
 .semprep .bar { width:100%; max-width:420px; }
 .jwhere { font-size:14px; color:var(--muted); margin-top:4px; }
 /* star, tags and bulk selection in the recordings list */
-.jcheck { flex:none; }
+/* checkboxes: rounded, accent fill, animated tick; "some selected" shows a dash */
+.jcheck { appearance:none; -webkit-appearance:none; flex:none; width:18px; height:18px; margin:0; padding:0; border:1.5px solid var(--muted); border-radius:5px;
+  background:var(--card); cursor:pointer; display:inline-grid; place-content:center; transition:background .15s, border-color .15s, box-shadow .15s, opacity .15s; }
+.jcheck::before { content:""; width:10px; height:10px; background:#fff; transform:scale(0); transition:transform .12s ease-out;
+  clip-path:polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); }
+.jcheck:checked, .jcheck:indeterminate { background:var(--accent); border-color:var(--accent); }
+.jcheck:checked::before { transform:scale(1); }
+.jcheck:indeterminate::before { transform:scale(1); clip-path:none; height:2px; border-radius:1px; }
+.jcheck:hover { border-color:var(--accent); box-shadow:0 0 0 4px var(--s0); }
+.jcheck:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+/* row and group boxes stay quiet until the row is pointed at or something is selected (as in Explorer) */
+#jobs .jrow .jcheck, #jobs .jgbar .jcheck { opacity:.35; }
+#jobs .jrow:hover .jcheck, #jobs .jgbar:hover .jcheck, #jobs.selecting .jcheck, #jobs .jcheck:focus-visible { opacity:1; }
+/* date groups */
+.jgroup { margin-top:10px; } .jgroup:first-child { margin-top:2px; }
+.jgbar { display:flex; align-items:center; gap:8px; padding:4px 10px; }
+.jghead { display:inline-flex; align-items:center; gap:6px; background:none; border:0; padding:3px 6px 3px 2px; border-radius:6px;
+  color:var(--accent); font-size:13px; font-weight:600; letter-spacing:.01em; }
+.jghead:hover:not(:disabled) { background:var(--card); }
+.jghead .ic { width:15px; height:15px; transition:transform .18s; }
+.jgroup.closed .jghead .ic { transform:rotate(-90deg); }
+.jgcount { font-size:11px; font-weight:600; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:0 7px; line-height:17px; }
+.jgline { flex:1; height:1px; background:var(--line); }
+.jgitems { list-style:none; padding:0; margin:0; }
+.jgroup.closed .jgitems { display:none; }
 .jstar { color:var(--muted); }
 .jstar.on { color:var(--hitcur); border-color:transparent; background:transparent; }
 .jstar.on .ic { fill:var(--hitcur); }
@@ -59,8 +85,15 @@ button.small.icon { padding:5px 8px; }
 .jtag:hover { border-color:var(--accent); color:var(--accent); }
 .jtagedit { display:inline-flex; gap:4px; align-items:center; }
 .jtagedit input { width:230px; padding:2px 8px; font-size:13px; }
-#bulkBar { display:flex; align-items:center; gap:8px; margin:12px 0 0; padding:8px 12px; border:1px solid var(--accent); background:var(--s0); border-radius:8px; font-size:14px; }
-#bulkBar .bulkn { font-weight:600; }
+/* select-all bar: a quiet line above the list; with a selection it becomes an accent toolbar that stays in view */
+#bulkBar { display:flex; align-items:center; gap:8px; margin:12px 0 0; padding:6px 10px; min-height:54px; box-sizing:border-box; border:1px solid transparent;
+  border-radius:10px; font-size:14px; position:sticky; top:0; z-index:5; transition:background .2s, border-color .2s, box-shadow .2s; }
+#bulkBar.on { background:var(--s0); border-color:color-mix(in srgb, var(--accent) 45%, transparent); box-shadow:0 6px 18px -10px rgba(0,0,0,.35); }
+#bulkBar .bulkall { display:inline-flex; align-items:center; gap:10px; cursor:pointer; color:var(--muted); user-select:none; padding:2px 4px; }
+#bulkBar.on .bulkall { color:var(--fg); font-weight:600; }
+#bulkBar button { background:var(--card); } #bulkBar .ic { vertical-align:-3px; }
+#bulkBar button.danger { color:#dc2626; } #bulkBar button.danger:hover:not(:disabled) { border-color:#dc2626; background:color-mix(in srgb, #dc2626 10%, var(--card)); }
+#bulkBar button.icon { padding:5px 7px; }
 mark { background:var(--hit); color:inherit; border-radius:2px; padding:0 1px; }
 .seg.flash { animation:flash 1.6s ease-out; }
 @keyframes flash { 0%,40% { background:var(--hit); } 100% { background:transparent; } }
