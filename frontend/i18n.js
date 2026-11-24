@@ -1,7 +1,7 @@
 /* UI translations. t("key", {n: 3}) fills {n}. HTML uses data-i18n / data-i18n-ph / data-i18n-title. */
 const I18N = {
   en: {
-    app: "Ses Defteri", more_actions: "More", select_all: "Select all", select_one: "Select", grp_select: "Select this group", grp_today: "Today", grp_yesterday: "Yesterday", grp_week: "Earlier this week", grp_lastweek: "Last week", grp_month: "Earlier this month", app_subtitle: "Your meetings, written down", all_recordings: "All recordings",
+    app: "Ses Defteri", more_actions: "More", sys_loading: "Reading this computer…", filters: "Filters", filters_clear: "Clear", f_status: "Status", f_lang: "Language", f_star: "Star", f_tag: "Tag", sort_by: "Sort", select_all: "Select all", select_one: "Select", grp_select: "Select this group", grp_today: "Today", grp_yesterday: "Yesterday", grp_week: "Earlier this week", grp_lastweek: "Last week", grp_month: "Earlier this month", app_subtitle: "Your meetings, written down", all_recordings: "All recordings",
     drop: "Drag & drop an audio or video file here", or: "or", browse: "browse",
     prev_recordings: "Previous recordings", jq_ph: "Search names, speakers or what was said…",
     all_statuses: "All statuses", st_done: "Done", st_running: "In progress", st_error: "Failed", st_queued: "Waiting",
@@ -215,7 +215,7 @@ const I18N = {
     tour_job_help_b: "The list of keyboard shortcuts is here. You do not need them, but they make editing faster.",
   },
   tr: {
-    app: "Ses Defteri", more_actions: "Diğer işlemler", select_all: "Tümünü seç", select_one: "Seç", grp_select: "Bu grubu seç", grp_today: "Bugün", grp_yesterday: "Dün", grp_week: "Bu hafta", grp_lastweek: "Geçen hafta", grp_month: "Bu ay", app_subtitle: "Toplantıların yazılı hâli", all_recordings: "Tüm kayıtlar",
+    app: "Ses Defteri", more_actions: "Diğer işlemler", sys_loading: "Bilgisayar bilgileri okunuyor…", filters: "Filtreler", filters_clear: "Temizle", f_status: "Durum", f_lang: "Dil", f_star: "Yıldız", f_tag: "Etiket", sort_by: "Sırala", select_all: "Tümünü seç", select_one: "Seç", grp_select: "Bu grubu seç", grp_today: "Bugün", grp_yesterday: "Dün", grp_week: "Bu hafta", grp_lastweek: "Geçen hafta", grp_month: "Bu ay", app_subtitle: "Toplantıların yazılı hâli", all_recordings: "Tüm kayıtlar",
     drop: "Ses veya video dosyasını buraya sürükleyip bırakın", or: "veya", browse: "dosya seçin",
     prev_recordings: "Önceki kayıtlar", jq_ph: "Kayıt adı, konuşmacı veya konuşmanın içinde ara…",
     all_statuses: "Tüm durumlar", st_done: "Tamamlandı", st_running: "İşleniyor", st_error: "Hata", st_queued: "Sırada",

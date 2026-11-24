@@ -62,6 +62,7 @@ async function loadJobs() {
   const tf = $("jTag"), curTag = tf.value;
   tf.replaceChildren(new Option(t("all_tags"), ""), ...allTags.map((x) => new Option(x, x)));
   tf.value = allTags.includes(curTag) ? curTag : "";
+  renderFilterBtn();
   const st = $("jStatus").value, lang = lf.value, star = $("jStar").value === "1", tag = tf.value;
   list = list.filter((j) => (!st || (st === "running" ? ["running", "queued"].includes(j.status) : j.status === st)) && (!lang || j.language === lang)
     && (!star || j.starred) && (!tag || (j.tags || []).includes(tag)));
@@ -287,6 +288,33 @@ function jobRow(j, q) {
 }
 $("jq").oninput = () => { clearTimeout(jobsTimer); jobsTimer = setTimeout(loadJobs, 250); };
 for (const id of ["jStatus", "jLang", "jStar", "jTag", "jSort"]) $(id).onchange = loadJobs;
+
+/* filters live in a popup behind one button (with the number of active ones); sorting is a menu with an icon per order */
+const FILTER_IDS = ["jStatus", "jLang", "jStar", "jTag"];
+const SORT_ICONS = { new: "sort-new", old: "sort-old", name: "sort-az", long: "sort-long", short: "sort-short" };
+function renderFilterBtn() {
+  const n = FILTER_IDS.filter((id) => $(id).value).length;
+  $("jFilterBtn").replaceChildren(ic("list-filter"), el("span", { textContent: t("filters") }),
+    ...(n ? [el("span", { className: "fcount", textContent: n })] : []), ic("chevron-down"));
+  $("jFilterBtn").classList.toggle("on", n > 0);
+  $("jFilterClear").hidden = !n;
+}
+function renderSortMenu() {
+  const sel = $("jSort"), cur = sel.value;
+  const label = (o) => o.textContent || t("sort_" + o.value);
+  $("jSortBtn").replaceChildren(ic(SORT_ICONS[cur]), el("span", { textContent: label(sel.selectedOptions[0]) }), ic("chevron-down"));
+  $("jSortBtn").title = t("sort_by");
+  $("jSortMenu").querySelector(".spop").replaceChildren(...[...sel.options].map((o) => {
+    const b = el("button", { type: "button", className: "sitem" + (o.value === cur ? " on" : "") },
+      ic(SORT_ICONS[o.value]), el("span", { textContent: label(o) }), ...(o.value === cur ? [ic("check")] : []));
+    b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", String(o.value === cur));
+    b.onclick = () => { $("jSortMenu").open = false; if (sel.value !== o.value) { sel.value = o.value; renderSortMenu(); loadJobs(); } };
+    return b;
+  }));
+}
+for (const id of FILTER_IDS) $(id).addEventListener("change", renderFilterBtn);
+$("jFilterClear").onclick = () => { for (const id of FILTER_IDS) $(id).value = ""; renderFilterBtn(); loadJobs(); };
+renderFilterBtn(); renderSortMenu();
 
 /* Files are read from disk by path: dropped files are handled by Python (it gets the full path),
    "browse" opens the native Open dialog (several files allowed). Both end up in onJobsStarted; files are processed
@@ -1169,7 +1197,7 @@ setInterval(refreshWatch, 3000);
 function setLang(l, persist = true) {
   LANG = I18N[l] ? l : "en";
   $("langSel").value = LANG;
-  applyI18n(); renderCredits(); renderWatch(); renderDenoise();
+  applyI18n(); renderCredits(); renderWatch(); renderDenoise(); renderFilterBtn(); renderSortMenu();
   if (gpuState) showGpu(gpuState);
   if (job && !$("view").hidden) { renderSpeakers(); renderSegs(); updateExportOptions(); renderNameBox(); } else loadJobs();
   if (persist) call("set_settings", { ui_lang: LANG }).catch(() => {});

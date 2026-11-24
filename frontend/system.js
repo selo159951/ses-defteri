@@ -75,7 +75,7 @@ Object.assign(I18N.tr, {
   const ENG_KEY = { auto: "eng_auto", "ct2-cuda": "eng_ct2_cuda", "ct2-cpu": "eng_ct2_cpu", whispercpp: "eng_whispercpp" };
   const MODEL_KEY = { "large-v3-turbo": "m_large", medium: "m_medium", small: "m_small" };
   const MODEL_DESC = { "large-v3-turbo": "m_large_d", medium: "m_medium_d", small: "m_small_d" };
-  let info = null, llm = null, sem = null, wiz = false, pollT = null, lastStatus = null, techOpen = false;
+  let info = null, llm = null, sem = null, wiz = false, pollT = null, lastStatus = null;
   let tab = "hardware", lastTab = null;
 
   /* ---------- duration / ETA (also used by watch() in app.js) ---------- */
@@ -114,7 +114,9 @@ Object.assign(I18N.tr, {
   const page = $("system");
   function open() {
     showPage("system");
-    if (!info) skeleton(page, "settings"); // first open: the tabbed page shape while the hardware is read
+    if (info && llm) render(); // opened before: the last reading at once, refreshed below
+    else page.replaceChildren(el("div", { className: "sysload" }, // first open: the animated microphone at once while the hardware is read
+      el("img", { src: "loading.svg", alt: "", width: 120, height: 120 }), el("div", { textContent: t("sys_loading") })));
     refresh();
   }
   function close() { page.hidden = true; }
@@ -127,9 +129,7 @@ Object.assign(I18N.tr, {
     try { return await call("get_llm_info"); } catch { return null; }
   }
   async function refresh() {
-    info = await call("get_system_info");
-    llm = await loadLlm();
-    sem = await call("get_search_info").catch(() => null);
+    [info, llm, sem] = await Promise.all([call("get_system_info"), loadLlm(), call("get_search_info").catch(() => null)]); // side by side, not one after another
     render();
     const test = info.test.state === "running", dl = info.download.state === "running";
     const llmDl = !!llm?.download?.running || !!sem?.download?.running; // analysis / search model download: poll once a second
@@ -246,7 +246,7 @@ Object.assign(I18N.tr, {
 
   function techCard() {
     const tech = { plan: info.plan, settings: info.settings, engines: info.engines, hardware: info.hardware };
-    return el("details", { className: "tech", open: techOpen, ontoggle: (e) => { techOpen = e.target.open; } }, el("summary", { textContent: t("details") }), el("pre", { textContent: JSON.stringify(tech, null, 2) }));
+    return card(t("details"), el("pre", { className: "techpre", textContent: JSON.stringify(tech, null, 2) })); // shown at once: the tab itself is the click
   }
 
   /* Search-by-meaning card: the small embedding model (one download), and how many recordings are ready. */

@@ -92,20 +92,27 @@
     <div id="jobFilters">
       <input id="jq" type="search" data-i18n-ph="jq_ph">
       <button id="jSem" class="small" data-icon="sparkles" data-i18n="sem_toggle" data-i18n-title="sem_toggle_tip" aria-pressed="false"></button>
-      <select id="jStatus">
+      <details class="menu fmenu" id="jFilterMenu">
+        <summary id="jFilterBtn"></summary>
+        <div class="fpop">
+        <div class="fhead"><b data-i18n="filters"></b><button id="jFilterClear" type="button" class="linkbtn" data-i18n="filters_clear"></button></div>
+        <label><span data-i18n="f_status"></span><select id="jStatus">
         <option value="" data-i18n="all_statuses"></option><option value="done" data-i18n="st_done"></option>
         <option value="running" data-i18n="st_running"></option><option value="error" data-i18n="st_error"></option>
-      </select>
-      <select id="jLang"></select>
-      <select id="jStar">
+        </select></label>
+        <label><span data-i18n="f_lang"></span><select id="jLang"></select></label>
+        <label><span data-i18n="f_star"></span><select id="jStar">
         <option value="" data-i18n="all"></option><option value="1" data-i18n="starred_only"></option>
-      </select>
-      <select id="jTag"></select>
-      <select id="jSort">
+        </select></label>
+        <label><span data-i18n="f_tag"></span><select id="jTag"></select></label>
+              </div>
+      </details>
+      <select id="jSort" hidden>
         <option value="new" data-i18n="sort_new"></option><option value="old" data-i18n="sort_old"></option>
         <option value="name" data-i18n="sort_name"></option><option value="long" data-i18n="sort_long"></option>
         <option value="short" data-i18n="sort_short"></option>
       </select>
+      <details class="menu smenu" id="jSortMenu"><summary id="jSortBtn"></summary><div class="spop" role="menu"></div></details>
     </div>
   </div>
   <div id="semBox" hidden></div>

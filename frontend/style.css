@@ -13,7 +13,7 @@ button { cursor:pointer; } button:hover:not(:disabled) { border-color:var(--acce
 /* "small" buttons are the same size as the others: one button size in the whole app */
 button.small { padding:5px 10px; }
 button.small.icon { padding:5px 8px; }
-#drop { border:2px dashed var(--line); border-radius:12px; padding:48px; text-align:center; transition:.15s; }
+#drop { border:2px dashed var(--line); border-radius:16px; padding:56px 48px; margin-top:28px; text-align:center; transition:.15s; }
 #drop.over { border-color:var(--accent); background:var(--card); }
 #drop .big { font-size:18px; margin:0 0 8px; } .link { color:var(--accent); cursor:pointer; text-decoration:underline; }
 #pbtns { display:flex; gap:6px; margin-top:6px; }
@@ -667,3 +667,29 @@ body.navpeek #sidenav .navitem { justify-content:flex-start; padding:10px 12px; 
 footer { left:var(--navw); transition:left .18s ease; }
 #sidenav .langwrap select { padding-left:30px; }
 body.navfolded #sidenav .langwrap select { padding-left:6px; }
+/* recordings list toolbar: search, by-meaning, one Filters popup, one Sort menu */
+#jobFilters { align-items:center; }
+#jobFilters .menu summary { display:inline-flex; align-items:center; gap:7px; padding:5px 10px 5px 11px; height:38px; box-sizing:border-box; border-radius:8px; user-select:none; transition:border-color .15s, background .15s; }
+#jobFilters .menu summary::-webkit-details-marker { display:none; }
+#jobFilters .menu summary:hover, #jobFilters .menu[open] > summary { border-color:var(--accent); }
+#jobFilters .menu summary .ic:last-child { width:14px; height:14px; color:var(--muted); transition:transform .18s; }
+#jobFilters .menu[open] > summary .ic:last-child { transform:rotate(180deg); }
+#jFilterBtn.on { border-color:var(--accent); color:var(--accent); background:var(--s0); }
+.fcount { min-width:18px; height:18px; padding:0 5px; box-sizing:border-box; border-radius:9px; background:var(--accent); color:#fff; font-size:11px; font-weight:700; display:inline-grid; place-content:center; }
+.menu > .fpop, .menu > .spop { top:44px; border-radius:12px; box-shadow:0 12px 32px -8px rgba(0,0,0,.25); animation:popin .14s ease-out; }
+@keyframes popin { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+.fmenu > .fpop { right:0; left:auto; width:280px; padding:14px; gap:12px; }
+.fhead { display:flex; align-items:center; justify-content:space-between; min-height:22px; }
+.fhead .linkbtn { background:none; border:0; padding:0; color:var(--accent); font-size:13px; cursor:pointer; }
+.fpop label { gap:4px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+.fpop select { width:100%; font-size:14px; text-transform:none; letter-spacing:0; font-weight:400; color:var(--fg); }
+.smenu > .spop { right:0; left:auto; min-width:210px; padding:6px; gap:2px; }
+.sitem { display:flex; align-items:center; gap:10px; width:100%; border:0; background:none; border-radius:8px; padding:8px 10px; text-align:left; }
+.sitem:hover:not(:disabled) { background:var(--bg); }
+.sitem .ic { color:var(--muted); } .sitem span { flex:1; }
+.sitem.on { color:var(--accent); font-weight:600; } .sitem.on .ic { color:var(--accent); }
+
+/* system page: animated microphone while the first read runs; technical details shown directly */
+.sysload { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:60vh; color:var(--muted); font-size:15px; }
+.sysload img { width:120px; height:120px; }
+.techpre { margin:0; max-height:60vh; overflow:auto; font-size:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; }
