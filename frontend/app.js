@@ -91,7 +91,7 @@ let checkedJobs = new Set(), allTags = [], visibleJobs = [];
 let closedGroups = new Set();
 try { closedGroups = new Set(JSON.parse(localStorage.getItem("jobGroupsClosed") || "[]")); } catch {}
 
-/* Explorer-style date groups: Today, Yesterday, This week, Last week, This month, then one per month */
+/* Explorer-style date groups: Today, Yesterday, This week, Last week, 2-4 weeks ago, then one per month */
 function dateGroup(ts) {
   const d = new Date(ts * 1000), now = new Date(), DAY = 864e5;
   const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), x = d.getTime();
@@ -100,7 +100,7 @@ function dateGroup(ts) {
   if (x >= day0 - DAY) return ["yesterday", t("grp_yesterday")];
   if (x >= week0) return ["week", t("grp_week")];
   if (x >= week0 - 7 * DAY) return ["lastweek", t("grp_lastweek")];
-  if (x >= new Date(now.getFullYear(), now.getMonth(), 1).getTime()) return ["month", t("grp_month")];
+  for (let n = 2; n <= 4; n++) if (x >= week0 - n * 7 * DAY) return [`w${n}`, t("grp_weeks_ago", { n })]; // week by week up to a month back
   const label = d.toLocaleDateString(LANG, { month: "long", year: "numeric" });
   return [`m${d.getFullYear()}-${d.getMonth()}`, label.charAt(0).toLocaleUpperCase(LANG) + label.slice(1)];
 }
