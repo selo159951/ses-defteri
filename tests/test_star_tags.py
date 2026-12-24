@@ -117,3 +117,20 @@ def test_bridge_export_jobs_cancel_and_bad_format(tmp_path):
     assert api.export_jobs([filled_job("a.wav")], "exe") == {"error": "bad format"}
     with pytest.raises(ValueError):
         api.export_jobs([], "docx")
+
+
+# ---------------------------------------------------------------- the list does not read unchanged transcripts again
+def test_list_reuses_unchanged_summaries_and_sees_changes(monkeypatch):
+    a, b = make_job("a.wav"), make_job("b.wav")
+    store.list_jobs()
+    reads = []
+    real = store.json.loads
+    monkeypatch.setattr(store.json, "loads", lambda s, *k, **kw: reads.append(1) or real(s, *k, **kw))
+    first = store.list_jobs()
+    assert len(first) == 2 and not reads
+    first[0]["tags"].append("x")  # a caller changing its copy does not change the next list
+    assert all(j["tags"] == [] for j in store.list_jobs())
+    store.rename_job(a, "yeni ad")
+    assert {j["id"]: j["filename"] for j in store.list_jobs()}[a] == "yeni ad"
+    store.delete_job(b)
+    assert [j["id"] for j in store.list_jobs()] == [a]

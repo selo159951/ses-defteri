@@ -73,3 +73,9 @@ def test_bridge_status_follows_the_setting():
     api.set_settings({"meeting_suggest": False})
     st = api.meeting_detect_status()
     assert st["enabled"] is False and st["active"] is False and st["recording"] is False
+
+
+def test_detector_reads_nothing_while_the_setting_is_off():
+    reads = []
+    d = md.Detector(reader=lambda: reads.append(1) or {}, enabled=lambda: False)
+    assert d.poll()["active"] is False and not reads

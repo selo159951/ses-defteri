@@ -775,7 +775,8 @@ const COMMON = new Set(("the and that this with have from they will would there 
   "yes yeah okay well just very also really thank thanks please hello right sure good great nice fine point since because think know want going here where over after before " +
   "bir bu şu ve ama için gibi çok daha evet hayır tamam peki şimdi sonra önce zaten yani işte belki hiç kadar çünkü ancak fakat veya ile değil var yok").split(" "));
 let reviewOnly = false;
-const segOf = (row) => job.segments.find((x) => "seg" + x.id === row.id);
+let rowSeg = new WeakMap(); // line element -> its segment, filled by renderSegs (looking it up by id was slow on long meetings)
+const segOf = (row) => rowSeg.get(row);
 /* 0 fine | 1 yellow (check) | 2 red (probably wrong); sentStart: capitalised words at a sentence start are not names */
 function wordLevel(tx, p, sentStart) {
   const w = tx.trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
@@ -876,6 +877,7 @@ function renderSegs() {
       btn("merge-up", t("merge_up"), () => mergeUp(s)),
       btn("trash", t("delete_line"), () => deleteLine(s)));
     mark();
+    rowSeg.set(row, s);
     row.append(chip, sel, txt, act); box.append(row);
   }
   refreshSearch(false); // re-apply filters and search highlights on the new nodes
@@ -965,7 +967,7 @@ function applyFilters() {
   const spk = $("fSpk").value, edOnly = $("fEdited").checked, mOnly = $("fMatch").checked && q;
   let shown = 0;
   for (const row of $("segs").children) {
-    const s = job.segments.find((x) => "seg" + x.id === row.id);
+    const s = segOf(row);
     const hide = (spk !== "" && s.speaker !== +spk) ||
       (edOnly && !(row.classList.contains("edited") || row.classList.contains("added"))) ||
       (mOnly && !fold(s.text_edited).includes(q)) ||

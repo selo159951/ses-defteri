@@ -1,6 +1,7 @@
 """Job storage: one folder per job under the app-data dir."""
 from __future__ import annotations
 
+import copy
 import functools
 import json
 import logging
@@ -172,8 +173,18 @@ def _snippet(text: str, q: str, width: int = 60) -> str:
     return ("…" if a else "") + text[a:b] + ("…" if b < len(text) else "")
 
 
+_summaries: dict[Path, tuple[tuple, dict]] = {}  # transcript.json -> (file stamp, its summary)
+
+
+def _stamp(f: Path) -> tuple:
+    st = f.stat()
+    return st.st_mtime_ns, st.st_size, st.st_ino
+
+
 def list_jobs(q: str = "") -> list[dict]:
-    """Summary of every job. With q: only jobs whose name, speakers or text contain q."""
+    """Summary of every job. With q: only jobs whose name, speakers or text contain q.
+    A transcript holds every word with its timing (megabytes for a long meeting), so without q the summary of
+    a file that has not changed is reused instead of reading it again."""
     q = _fold(q.strip())
     out = []
     for p in jobs_dir().iterdir():
@@ -181,7 +192,12 @@ def list_jobs(q: str = "") -> list[dict]:
         if not f.exists():
             continue
         try:
-            with _lock:
+            with _lock:  # stamp and content belong together: nobody writes in between
+                stamp = _stamp(f)
+                known = _summaries.get(f)
+                if not q and known and known[0] == stamp:
+                    out.append(copy.deepcopy(known[1]))
+                    continue
                 d = json.loads(f.read_text("utf-8"))
         except Exception:
             continue
@@ -209,6 +225,8 @@ def list_jobs(q: str = "") -> list[dict]:
                 for s in hits[:8]
             ]
             item["more"] = max(0, len(hits) - 8)
+        else:
+            _summaries[f] = (stamp, copy.deepcopy(item))
         out.append(item)
     return sorted(out, key=lambda d: d["created"] or 0, reverse=True)
 
@@ -223,6 +241,7 @@ def rename_job(job_id: str, name: str) -> dict:
 def delete_job(job_id: str) -> None:
     with _lock:
         shutil.rmtree(job_path(job_id), ignore_errors=True)
+        _summaries.pop(job_path(job_id) / "transcript.json", None)
 
 
 def delete_jobs(job_ids) -> list[str]:

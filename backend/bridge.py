@@ -425,7 +425,8 @@ class Api(SystemApi, LlmApi, SearchApi):
 
         if sys.platform != "win32" or self._detector is not None:
             return
-        self._detector = meeting_detect.Detector()
+        self._detector = meeting_detect.Detector(
+            enabled=lambda: asr.get_settings().get("meeting_suggest", True) is not False)
         self._detector.start()
 
     def meeting_detect_status(self) -> dict:
@@ -598,8 +599,11 @@ class Api(SystemApi, LlmApi, SearchApi):
         """Recordings cut off by a crash. One that already has a job is not offered again: it would be queued twice."""
         from . import meeting_recorder
 
+        left = meeting_recorder.leftovers()
+        if not left:  # the usual case: no need to read every transcript
+            return []
         used = self._job_of_folder()
-        return [l for l in meeting_recorder.leftovers() if l["folder"] not in used]
+        return [l for l in left if l["folder"] not in used]
 
     def recover_recording(self, folder: str) -> dict:
         from . import meeting_recorder
