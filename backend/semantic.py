@@ -155,16 +155,29 @@ class Embedder:
 
 
 _embedder = None
+_embedder_used = 0.0
+EMBEDDER_IDLE = 300  # seconds without a search or indexing before the model (~300 MB) leaves memory
 _embedder_lock = threading.Lock()
 
 
 def get_embedder():
     """The shared embedder (tests replace it with set_embedder)."""
-    global _embedder
+    global _embedder, _embedder_used
     with _embedder_lock:
+        _embedder_used = time.monotonic()
         if _embedder is None:
             _embedder = Embedder()
         return _embedder
+
+
+def release_idle_embedder() -> bool:
+    """Drop the model when it has not been used for a while; the next search loads it again."""
+    global _embedder
+    with _embedder_lock:
+        if not isinstance(_embedder, Embedder) or time.monotonic() - _embedder_used < EMBEDDER_IDLE:
+            return False
+        _embedder = None
+        return True
 
 
 def set_embedder(e) -> None:
@@ -272,7 +285,6 @@ def _write_index(job_id: str, meta: dict, mat: np.ndarray | None) -> None:
 def index_job(job_id: str, embedder=None, should_stop=None) -> str:
     """Bring one recording's index up to date. Returns "built" | "updated" | "fresh" | "skipped".
     Passages whose text did not change keep their vector."""
-    embedder = embedder or get_embedder()
     try:
         mt = _transcript_mtime(job_id)
         data = store.read_transcript(job_id)
@@ -303,7 +315,8 @@ def index_job(job_id: str, embedder=None, should_stop=None) -> str:
         return "fresh"
     need = [i for i, w in enumerate(wins) if w["h"] not in old_rows]
     vecs = None
-    if need:
+    if need:  # the model is only loaded when there is new text
+        embedder = embedder or get_embedder()
         vecs = embedder.embed([MODEL["passage_prefix"] + wins[i]["text"] for i in need], should_stop=should_stop)
     mat = np.zeros((len(wins), (vecs if vecs is not None else old_mat).shape[1]), dtype=np.float32)
     for i, w in enumerate(wins):
@@ -501,6 +514,7 @@ def _loop() -> None:
         try:
             if is_downloaded() and not busy():
                 work_once()
+            release_idle_embedder()
         except Exception:
             import traceback
 

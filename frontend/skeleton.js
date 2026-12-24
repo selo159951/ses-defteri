@@ -1,6 +1,6 @@
 /* Loading placeholders, as on social apps: empty boxes in the shape of the page that is coming, with a light band
    sweeping across them (row by row, top to bottom) while the data loads; then the real content fades in.
-   skeleton(container, "system" | "people" | "lines" | "chat" | "settings" | "list" | "analysis") fills a container;
+   skeleton(container, "system" | "people" | "lines" | "settings" | "list" | "analysis") fills a container;
    fadeIn(container) animates what replaced it.
    emptyState(icon, title, text, button?) -> a centered element for pages with nothing in them yet; "button" is
    either a node (chips, several buttons) or { label, onclick }. Dialogs make it compact with their own CSS. */
@@ -15,9 +15,6 @@
       wrap("sk-card", box("sk-l s"), box("sk-l"), box("sk-btn"))],
     people: () => [box("sk-h2"), ...rep(4, () => wrap("sk-card sk-row", box("sk-av"), wrap("sk-col", box("sk-l m"), box("sk-l s"))))],
     lines: () => rep(7, () => wrap("sk-seg", box("sk-time"), box("sk-chip"), wrap("sk-col", box("sk-l"), box("sk-l"), box("sk-l m")))),
-    chat: () => [box("sk-h2"), wrap("sk-chat",
-      box("sk-bub sk-right"), box("sk-bub"), box("sk-bub sk-right sk-m"),
-      box("sk-bub sk-m"), box("sk-bub sk-right sk-m"), box("sk-bub sk-s"))],
     settings: () => [box("sk-h2"), wrap("sk-slayout",
       wrap("sk-stabs", box("sk-tab"), box("sk-tab"), box("sk-tab"), box("sk-tab")),
       wrap("sk-col",

@@ -193,9 +193,10 @@ def read_all() -> dict:
 class Detector:
     """Reads the consent store in the background; `snapshot()` is cheap and lock-protected."""
 
-    def __init__(self, interval: float = 5.0, reader=None, ignore=None):
+    def __init__(self, interval: float = 5.0, reader=None, ignore=None, enabled=None):
         self.interval = max(1.0, float(interval))
         self._reader = reader or read_all
+        self._enabled = enabled or (lambda: True)  # the setting: while it is off nothing is read
         self._ignore = tuple(ignore if ignore is not None else default_ignore())
         self._state = {"active": False, "app": None, "name": None}
         self._lock = threading.Lock()
@@ -213,7 +214,7 @@ class Detector:
 
     def poll(self) -> dict:
         try:
-            hit = detect(self._reader(), self._ignore)
+            hit = detect(self._reader(), self._ignore) if self._enabled() else None
         except Exception:
             _log.exception("meeting detection failed")
             hit = None
