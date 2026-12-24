@@ -21,6 +21,8 @@ _engine = None
 _engine_key: tuple | None = None   # what was requested: ((engine, device, compute), model)
 _engine_plan: dict | None = None   # what is really running (device may have fallen back)
 _lock = threading.Lock()
+IDLE_SECONDS = 600.0  # the speech model (1-2 GB of memory) is dropped after this long without work
+_idle: threading.Timer | None = None
 
 
 # ---------- settings ----------
@@ -77,6 +79,7 @@ def key() -> str:
 def load_model(progress: Callable[[float], None] | None = None):
     """Create/load the engine chosen by settings + hardware (cached while nothing changes)."""
     global _engine, _engine_key, _engine_plan
+    _rearm()
     p, model = plan(), get_settings()["model"]
     k = ((p["engine"], p["device"], p["compute"]), model)
     with _lock:
@@ -124,9 +127,32 @@ def release() -> None:
     gc.collect()
 
 
+def _rearm() -> None:
+    """Start the idle countdown again (called whenever the model is used)."""
+    global _idle
+    with _lock:
+        if _idle is not None:
+            _idle.cancel()
+        _idle = threading.Timer(IDLE_SECONDS, _release_idle)
+        _idle.daemon = True
+        _idle.start()
+
+
+def _release_idle() -> None:
+    from . import pipeline
+
+    if pipeline._current["id"] or pipeline.queue_ids():  # a recording is being processed: look again later
+        _rearm()
+    else:
+        release()
+
+
 def transcribe(samples: np.ndarray, duration: float,
                progress: Callable[[float], None]) -> tuple[list[Word], str]:
-    return load_model().transcribe(samples, duration, progress)
+    try:
+        return load_model().transcribe(samples, duration, progress)
+    finally:
+        _rearm()
 
 
 def status() -> dict:

@@ -836,15 +836,23 @@ function paintConfidence() {  // word level: coloured ranges inside the unedited
   CSS.highlights.set("lc-low", new Highlight(...low));
   CSS.highlights.set("lc-mid", new Highlight(...mid));
 }
+function reviewRow(row) { // the mark of one line; true when it needs a look
+  const s = segOf(row);
+  if (!s) return false;
+  const r = reviewOf(s);
+  row.classList.toggle("rv-low", r.level === 2); row.classList.toggle("rv-mid", r.level === 1);
+  row.querySelector(".chip").title = r.reasons.length ? t("play_part") + " - " + r.reasons.join(" / ") : t("play_part");
+  return r.level > 0;
+}
+/* While typing only the edited line is updated at once; search hits, filters and counts follow in a pause. */
+let soonTimer = null;
+function refreshSoon() {
+  clearTimeout(soonTimer);
+  soonTimer = setTimeout(() => { if (job && !$("view").hidden) { refreshSearch(false); refreshReview(); } }, 250);
+}
 function refreshReview() {
   let n = 0;
-  for (const row of $("segs").children) {
-    const s = segOf(row); if (!s) continue;
-    const r = reviewOf(s);
-    row.classList.toggle("rv-low", r.level === 2); row.classList.toggle("rv-mid", r.level === 1);
-    row.querySelector(".chip").title = r.reasons.length ? t("play_part") + " - " + r.reasons.join(" / ") : t("play_part");
-    if (r.level) n++;
-  }
+  for (const row of $("segs").children) if (reviewRow(row)) n++;
   $("reviewBar").hidden = n === 0 && !reviewOnly;
   $("reviewOnly").textContent = t("rv_only_n", { n });
   $("reviewOnly").classList.toggle("active", reviewOnly);
@@ -869,7 +877,7 @@ function renderSegs() {
       const ch = !isNew && s.text_edited !== s.text_original;
       row.classList.toggle("edited", ch); row.classList.toggle("added", isNew); rev.hidden = !ch;
     };
-    txt.oninput = () => { s.text_edited = txt.innerText.replace(/\n+/g, " ").trim(); (dirty.texts ??= {})[s.id] = s.text_edited; mark(); scheduleSave(); refreshSearch(false); refreshReview(); };
+    txt.oninput = () => { s.text_edited = txt.innerText.replace(/\n+/g, " ").trim(); (dirty.texts ??= {})[s.id] = s.text_edited; mark(); scheduleSave(); reviewRow(row); refreshSoon(); };
     txt.onkeydown = (e) => { if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); playRange(s.start, s.end); } };
     rev.onclick = () => { s.text_edited = s.text_original; txt.textContent = s.text_original; (dirty.texts ??= {})[s.id] = s.text_edited; mark(); scheduleSave(); refreshReview(); };
     const act = el("div", { className: "actions" }, rev,
@@ -1194,7 +1202,7 @@ $("watchOn").onchange = async (e) => {
   catch (err) { e.target.checked = false; toast(t("watch_pick_first")); return; }
   renderWatch();
 };
-setInterval(refreshWatch, 3000);
+setInterval(() => { if (watchSt?.enabled) refreshWatch(); }, 3000); // nothing to ask while it is off
 
 function setLang(l, persist = true) {
   LANG = I18N[l] ? l : "en";

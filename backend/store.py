@@ -125,7 +125,7 @@ def write_transcript(job_id: str, data: dict) -> None:
     tmp = p.with_name(f"transcript.{uuid.uuid4().hex[:8]}.tmp")  # never shared between writers
     with _lock:
         try:
-            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
             for attempt in range(10):  # Windows: a reader holding the file open makes replace fail for a moment
                 try:
                     os.replace(tmp, p)
@@ -154,8 +154,8 @@ def mark_interrupted() -> list[str]:
             update_job(j["id"], status="interrupted", stage="interrupted")
             ids.append(j["id"])
         try:
-            a = read_transcript(j["id"]).get("analysis") or {}
-            if a.get("state") in ("running", "queued"):
+            if (j.get("analysis") or {}).get("state") in ("running", "queued"):
+                a = read_transcript(j["id"]).get("analysis") or {}
                 update_job(j["id"], analysis={**a, "state": "cancelled"})
         except (OSError, ValueError):
             pass
@@ -174,6 +174,43 @@ def _snippet(text: str, q: str, width: int = 60) -> str:
 
 
 _summaries: dict[Path, tuple[tuple, dict]] = {}  # transcript.json -> (file stamp, its summary)
+_texts: dict[Path, tuple[tuple, list]] = {}  # transcript.json -> (file stamp, [(line, folded text)]), filled by a search
+CACHE_VERSION = 1  # raise it when the summary gets other fields
+_cache_home: Path | None = None  # the data folder whose saved summaries are in _summaries
+
+
+def _cache_file() -> Path:
+    return data_dir() / "list_cache.json"
+
+
+def _load_summaries() -> None:
+    """The summaries of the last run, so that opening the app does not read every transcript.
+    An entry only counts while the file is the same (see _stamp); a missing or broken cache is just rebuilt."""
+    global _cache_home
+    home = data_dir()
+    with _lock:
+        if _cache_home == home:
+            return
+        _cache_home = home
+        try:
+            saved = json.loads(_cache_file().read_text("utf-8"))
+            if saved["version"] == CACHE_VERSION:
+                for job_id, (stamp, item) in saved["jobs"].items():
+                    if isinstance(item, dict):
+                        _summaries.setdefault(job_path(job_id) / "transcript.json", (tuple(stamp), item))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+
+
+def _save_summaries(files: list[Path]) -> None:
+    try:
+        with _lock:
+            jobs = {f.parent.name: _summaries[f] for f in files if f in _summaries}
+            tmp = _cache_file().with_name("list_cache.tmp")
+            tmp.write_text(json.dumps({"version": CACHE_VERSION, "jobs": jobs}, ensure_ascii=False), "utf-8")
+            os.replace(tmp, _cache_file())
+    except OSError:
+        pass  # only a cache
 
 
 def _stamp(f: Path) -> tuple:
@@ -181,22 +218,41 @@ def _stamp(f: Path) -> tuple:
     return st.st_mtime_ns, st.st_size, st.st_ino
 
 
+def _match(item: dict, lines: list[tuple[dict, str]], q: str) -> bool:
+    """Search one recording for q (already folded) and note in its summary where it was found."""
+    hits = [(line, folded) for line, folded in lines if q in folded]
+    item["name_match"] = q in _fold(item.get("filename") or "")
+    item["speaker_match"] = [n for n in item["speakers"] if q in _fold(n)]
+    if not (hits or item["name_match"] or item["speaker_match"]):
+        return False
+    item["count"] = sum(folded.count(q) for _, folded in hits)
+    # where the word appears in the conversation (first 8 lines)
+    item["matches"] = [{**line, "text": _snippet(line["text"], q)} for line, _ in hits[:8]]
+    item["more"] = max(0, len(hits) - 8)
+    return True
+
+
 def list_jobs(q: str = "") -> list[dict]:
     """Summary of every job. With q: only jobs whose name, speakers or text contain q.
     A transcript holds every word with its timing (megabytes for a long meeting), so without q the summary of
     a file that has not changed is reused instead of reading it again."""
     q = _fold(q.strip())
-    out = []
+    out, files, changed = [], [], False
+    _load_summaries()
     for p in jobs_dir().iterdir():
         f = p / "transcript.json"
         if not f.exists():
             continue
+        files.append(f)
         try:
             with _lock:  # stamp and content belong together: nobody writes in between
                 stamp = _stamp(f)
-                known = _summaries.get(f)
-                if not q and known and known[0] == stamp:
-                    out.append(copy.deepcopy(known[1]))
+                known, text = _summaries.get(f), _texts.get(f)
+                same = bool(known) and known[0] == stamp
+                if same and (not q or (text and text[0] == stamp)):
+                    item = copy.deepcopy(known[1])
+                    if not q or _match(item, text[1], q):
+                        out.append(item)
                     continue
                 d = json.loads(f.read_text("utf-8"))
         except Exception:
@@ -211,23 +267,19 @@ def list_jobs(q: str = "") -> list[dict]:
             item["analysis"] = {"state": d["analysis"].get("state")}
         item.update(speakers=names, lines=len(segs),
                     edited=sum(1 for s in segs if s["text_edited"] != s["text_original"]))
-        if q:
-            spk_names = d.get("speakers", {})
-            hits = [s for s in segs if q in _fold(s["text_edited"])]
-            item["name_match"] = q in _fold(d.get("filename", ""))
-            item["speaker_match"] = [n for n in names if q in _fold(n)]
-            if not (hits or item["name_match"] or item["speaker_match"]):
-                continue
-            item["count"] = sum(_fold(s["text_edited"]).count(q) for s in hits)
-            item["matches"] = [  # where the word appears in the conversation (first 8 lines)
-                {"seg": s["id"], "start": s["start"], "speaker": spk_names.get(str(s["speaker"]), ""),
-                 "text": _snippet(s["text_edited"], q)}
-                for s in hits[:8]
-            ]
-            item["more"] = max(0, len(hits) - 8)
-        else:
+        if not same:
             _summaries[f] = (stamp, copy.deepcopy(item))
+            changed = True
+        if q:
+            spk = d.get("speakers", {})
+            lines = [({"seg": s["id"], "start": s["start"], "speaker": spk.get(str(s["speaker"]), ""),
+                       "text": s["text_edited"]}, _fold(s["text_edited"])) for s in segs]
+            _texts[f] = (stamp, lines)
+            if not _match(item, lines, q):
+                continue
         out.append(item)
+    if changed:
+        _save_summaries(files)
     return sorted(out, key=lambda d: d["created"] or 0, reverse=True)
 
 
@@ -241,7 +293,8 @@ def rename_job(job_id: str, name: str) -> dict:
 def delete_job(job_id: str) -> None:
     with _lock:
         shutil.rmtree(job_path(job_id), ignore_errors=True)
-        _summaries.pop(job_path(job_id) / "transcript.json", None)
+        for cache in (_summaries, _texts):
+            cache.pop(job_path(job_id) / "transcript.json", None)
 
 
 def delete_jobs(job_ids) -> list[str]:
