@@ -1,4 +1,7 @@
-"""Offline speaker diarization with sherpa-onnx (no token needed)."""
+"""Offline speaker diarization (no token needed).
+
+NVIDIA Nemotron 3 Diarization (nemotron_diar.py) does the work. It knows up to 8 voices; the older way (pyannote +
+voice prints, sherpa-onnx) takes over for a bigger group, or when the Nemotron model is not installed."""
 from __future__ import annotations
 
 import sys
@@ -357,8 +360,27 @@ def _process(samples: np.ndarray, num_clusters: int, progress, cancel) -> list[T
 
 def diarize(samples: np.ndarray, progress: Callable[[float], None], cancel=None) -> list[Turn]:
     """Returns turns with 0-based speakers ordered by first appearance. Empty if models missing."""
-    if not models_available():
-        return []
+    from . import nemotron_diar
+
+    if not nemotron_diar.available():
+        return _by_voice_prints(samples, progress, cancel) if models_available() else []
+    turns = nemotron_diar.separate(samples, progress, cancel, THREADS)
+    if models_available() and _real_participants(turns) >= nemotron_diar.SPEAKERS:
+        # every place is taken by somebody who really speaks: there may be more people than Nemotron can tell apart
+        crowd = _by_voice_prints(samples, progress, cancel)
+        if _real_participants(crowd) > nemotron_diar.SPEAKERS:
+            return crowd
+    return turns
+
+
+def _real_participants(turns: list[Turn]) -> int:
+    dur: dict[int, float] = {}
+    for t in turns:
+        dur[t.speaker] = dur.get(t.speaker, 0.0) + t.end - t.start
+    return sum(v >= MIN_BIG_SECONDS for v in dur.values())
+
+
+def _by_voice_prints(samples: np.ndarray, progress: Callable[[float], None], cancel=None) -> list[Turn]:
 
     raw = _process(samples, -1, progress, cancel)
     if len({t.speaker for t in raw}) > MAX_SPEAKERS:
