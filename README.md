@@ -71,10 +71,10 @@ Measured on a laptop with an RTX 1000 Ada (6 GB) and a 22-core Core Ultra 7, `la
 - CPU only: ~20–35 s per audio minute
 
 ## How speakers are separated
-1. **Segmentation** (pyannote-segmentation-3.0): finds where speech starts, stops or changes voice.
-2. **Voice prints** (3D-Speaker ERes2Net): each speech region becomes a vector describing the voice.
-3. **Clustering**: similar voice prints form one speaker.
-4. **Sentence check**: each sentence gets its own voice print and moves to another speaker if it clearly sounds like them (catches changes without a pause).
+1. **Nemotron** ([NVIDIA Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization), 8-bit ONNX, on the CPU): hears the whole recording and says for every 10 ms who is speaking, up to 8 people, also when they talk at once.
+2. **Words**: every transcribed word goes to the person most likely speaking at that moment; close calls are marked for checking.
+3. **Voice prints** (3D-Speaker ERes2Net): two speakers that are clearly the same voice are joined.
+4. **Bigger groups**: when all 8 places are taken, the recording is separated again with pyannote-segmentation-3.0 and voice print clustering, which can keep up to 20 people apart.
 5. **People**: each speaker's voice is compared with the saved people; a clear match gets the name, a close one is offered as "Selim olabilir?".
 
 ## Windows .exe (no Python needed)
@@ -90,7 +90,7 @@ The installers are made with Inno Setup 6 (`installer\SesDefteri.iss`) when it i
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt     # + requirements-gpu.txt for NVIDIA CUDA
-.\.venv\Scripts\python fetch_models.py               # speaker models, ~45 MB, once
+.\.venv\Scripts\python fetch_models.py               # speaker models, ~165 MB, once
 .\.venv\Scripts\python app.py
 ```
 Or double-click `Baslat.bat`, which does all of this on the first run.
@@ -101,4 +101,4 @@ Tests: `.\.venv\Scripts\python -m pytest tests`. Data lives in `%APPDATA%\SesDef
 - **Geliştirici / Developed by:** [Selim Oğuz](https://selimoguz.com.tr) & Claude
 
 ## License
-GPL-3.0, see [LICENSE](LICENSE).
+GPL-3.0, see [LICENSE](LICENSE). The bundled Nemotron 3 Diarization model is by NVIDIA, under [OpenMDW-1.1](docs/nemotron-license.txt).

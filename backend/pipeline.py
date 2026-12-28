@@ -308,7 +308,7 @@ def _parallel_enabled() -> bool:
 
 def _transcribe_and_finish(job_id, jp, job, samples, duration, parts, device, parallel,
                            th, diar, run_diar, dprog, push, status, resume, t_start, t_decoded, asr_samples=None):
-    from . import asr, diarize
+    from . import asr, diarize, nemotron_diar
 
     if asr_samples is None:  # speech model hears the recording itself unless a cleaned copy is passed
         asr_samples = samples
@@ -363,9 +363,13 @@ def _transcribe_and_finish(job_id, jp, job, samples, duration, parts, device, pa
         raise diar["error"]
     turns = diar["turns"]
     t_ref = time.time()
-    spk = assign_speakers(words, turns)
     margins: list[float] = []
-    spk = diarize.refine_by_sentence(samples, words, spk, lambda p: dprog(0.85 + p * 0.15), margins)
+    if isinstance(turns, nemotron_diar.Turns):  # exact to the word: checking sentences by voice print made it worse
+        spk, margins = nemotron_diar.speakers_of_words(words, turns)
+        dprog(1.0)
+    else:
+        spk = assign_speakers(words, turns)
+        spk = diarize.refine_by_sentence(samples, words, spk, lambda p: dprog(0.85 + p * 0.15), margins)
     spk = diarize.merge_split_speakers(samples, words, spk)  # one person heard as two speakers
     segments = build_segments(words, turns, speakers=spk, margins=margins or None)
 
