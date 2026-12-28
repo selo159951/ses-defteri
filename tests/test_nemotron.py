@@ -73,6 +73,11 @@ def test_a_group_bigger_than_nemotron_knows_uses_voice_prints(monkeypatch):
     assert len(run()) == 12
     crowd["n"] = 6  # nothing gained: Nemotron's answer stays
     assert isinstance(run(), nd.Turns)
+    # seven people and a cough fill the 8 places: the eighth person was written over somebody else
+    crowd["n"] = 8
+    monkeypatch.setattr(nd, "separate", lambda *a: nd.Turns(_turns(7) + [Turn(200, 204, 7)], np.zeros((1, 8))))
+    assert len(run()) == 8 and not isinstance(run(), nd.Turns)
+    monkeypatch.setattr(nd, "separate", lambda *a: nd.Turns(_turns(found["n"]), np.zeros((1, 8))))
     found["n"], crowd["calls"] = 5, 0
     assert len(run()) == 5 and crowd["calls"] == 0
     monkeypatch.setattr(nd, "available", lambda: False)  # model missing

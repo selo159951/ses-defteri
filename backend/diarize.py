@@ -365,10 +365,11 @@ def diarize(samples: np.ndarray, progress: Callable[[float], None], cancel=None)
     if not nemotron_diar.available():
         return _by_voice_prints(samples, progress, cancel) if models_available() else []
     turns = nemotron_diar.separate(samples, progress, cancel, THREADS)
-    if models_available() and _real_participants(turns) >= nemotron_diar.SPEAKERS:
-        # every place is taken by somebody who really speaks: there may be more people than Nemotron can tell apart
+    if models_available() and len({t.speaker for t in turns}) >= nemotron_diar.SPEAKERS:
+        # Every place is taken, even if only by a cough: whoever speaks next is written over somebody else (measured on
+        # parliament sessions: 20-38% wrong instead of 5-6%). Voice prints have no such limit.
         crowd = _by_voice_prints(samples, progress, cancel)
-        if _real_participants(crowd) > nemotron_diar.SPEAKERS:
+        if _real_participants(crowd) >= _real_participants(turns):
             return crowd
     return turns
 
