@@ -775,7 +775,8 @@ const COMMON = new Set(("the and that this with have from they will would there 
   "yes yeah okay well just very also really thank thanks please hello right sure good great nice fine point since because think know want going here where over after before " +
   "bir bu şu ve ama için gibi çok daha evet hayır tamam peki şimdi sonra önce zaten yani işte belki hiç kadar çünkü ancak fakat veya ile değil var yok").split(" "));
 let reviewOnly = false;
-const segOf = (row) => job.segments.find((x) => "seg" + x.id === row.id);
+let rowSeg = new WeakMap(); // line element -> its segment, filled by renderSegs (looking it up by id was slow on long meetings)
+const segOf = (row) => rowSeg.get(row);
 /* 0 fine | 1 yellow (check) | 2 red (probably wrong); sentStart: capitalised words at a sentence start are not names */
 function wordLevel(tx, p, sentStart) {
   const w = tx.trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
@@ -835,15 +836,23 @@ function paintConfidence() {  // word level: coloured ranges inside the unedited
   CSS.highlights.set("lc-low", new Highlight(...low));
   CSS.highlights.set("lc-mid", new Highlight(...mid));
 }
+function reviewRow(row) { // the mark of one line; true when it needs a look
+  const s = segOf(row);
+  if (!s) return false;
+  const r = reviewOf(s);
+  row.classList.toggle("rv-low", r.level === 2); row.classList.toggle("rv-mid", r.level === 1);
+  row.querySelector(".chip").title = r.reasons.length ? t("play_part") + " - " + r.reasons.join(" / ") : t("play_part");
+  return r.level > 0;
+}
+/* While typing only the edited line is updated at once; search hits, filters and counts follow in a pause. */
+let soonTimer = null;
+function refreshSoon() {
+  clearTimeout(soonTimer);
+  soonTimer = setTimeout(() => { if (job && !$("view").hidden) { refreshSearch(false); refreshReview(); } }, 250);
+}
 function refreshReview() {
   let n = 0;
-  for (const row of $("segs").children) {
-    const s = segOf(row); if (!s) continue;
-    const r = reviewOf(s);
-    row.classList.toggle("rv-low", r.level === 2); row.classList.toggle("rv-mid", r.level === 1);
-    row.querySelector(".chip").title = r.reasons.length ? t("play_part") + " - " + r.reasons.join(" / ") : t("play_part");
-    if (r.level) n++;
-  }
+  for (const row of $("segs").children) if (reviewRow(row)) n++;
   $("reviewBar").hidden = n === 0 && !reviewOnly;
   $("reviewOnly").textContent = t("rv_only_n", { n });
   $("reviewOnly").classList.toggle("active", reviewOnly);
@@ -868,7 +877,7 @@ function renderSegs() {
       const ch = !isNew && s.text_edited !== s.text_original;
       row.classList.toggle("edited", ch); row.classList.toggle("added", isNew); rev.hidden = !ch;
     };
-    txt.oninput = () => { s.text_edited = txt.innerText.replace(/\n+/g, " ").trim(); (dirty.texts ??= {})[s.id] = s.text_edited; mark(); scheduleSave(); refreshSearch(false); refreshReview(); };
+    txt.oninput = () => { s.text_edited = txt.innerText.replace(/\n+/g, " ").trim(); (dirty.texts ??= {})[s.id] = s.text_edited; mark(); scheduleSave(); reviewRow(row); refreshSoon(); };
     txt.onkeydown = (e) => { if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); playRange(s.start, s.end); } };
     rev.onclick = () => { s.text_edited = s.text_original; txt.textContent = s.text_original; (dirty.texts ??= {})[s.id] = s.text_edited; mark(); scheduleSave(); refreshReview(); };
     const act = el("div", { className: "actions" }, rev,
@@ -876,6 +885,7 @@ function renderSegs() {
       btn("merge-up", t("merge_up"), () => mergeUp(s)),
       btn("trash", t("delete_line"), () => deleteLine(s)));
     mark();
+    rowSeg.set(row, s);
     row.append(chip, sel, txt, act); box.append(row);
   }
   refreshSearch(false); // re-apply filters and search highlights on the new nodes
@@ -965,7 +975,7 @@ function applyFilters() {
   const spk = $("fSpk").value, edOnly = $("fEdited").checked, mOnly = $("fMatch").checked && q;
   let shown = 0;
   for (const row of $("segs").children) {
-    const s = job.segments.find((x) => "seg" + x.id === row.id);
+    const s = segOf(row);
     const hide = (spk !== "" && s.speaker !== +spk) ||
       (edOnly && !(row.classList.contains("edited") || row.classList.contains("added"))) ||
       (mOnly && !fold(s.text_edited).includes(q)) ||
@@ -1192,7 +1202,7 @@ $("watchOn").onchange = async (e) => {
   catch (err) { e.target.checked = false; toast(t("watch_pick_first")); return; }
   renderWatch();
 };
-setInterval(refreshWatch, 3000);
+setInterval(() => { if (watchSt?.enabled) refreshWatch(); }, 3000); // nothing to ask while it is off
 
 function setLang(l, persist = true) {
   LANG = I18N[l] ? l : "en";
@@ -1229,7 +1239,7 @@ $("helpBtn").onclick = () => $("help").showModal();
 /* ================= pages ================= */
 /* System, People and Settings are full pages: opening one hides every other view (they used to stay open under
    each other). Pages listen for "pageopen" to tidy up (e.g. stop a voice recording) when another page opens. */
-const PAGES = ["system", "people", "settings", "assistant"];
+const PAGES = ["system", "people", "settings"];
 function showPage(id) {
   for (const p of ["home", "view", "player", ...PAGES]) { const e = $(p); if (e) e.hidden = p !== id; }
   $("homeBtn").hidden = false;

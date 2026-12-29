@@ -72,7 +72,7 @@
         if (!confirm(t("confirm_delete_person", { n: p.name }))) return;
         await call("delete_person", p.id); refresh();
       };
-      // optional title and note: the AI assistant knows people by these
+      // optional title and note
       const title = el("input", { value: p.title || "", className: "ptitle", placeholder: t("person_title_ph"), maxLength: 80 });
       const note = el("input", { value: p.note || "", className: "pnote", placeholder: t("person_note_ph"), maxLength: 300 });
       title.onchange = note.onchange = async () => {

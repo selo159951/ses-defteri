@@ -340,5 +340,4 @@ Object.assign(I18N.tr, {
 
   // start: show the wizard when no model has been downloaded yet
   call("get_system_info").then((i) => { info = i; if (i.first_run) { wiz = true; open(); } }).catch(() => {});
-  setInterval(() => { if (lastStatus && !page.hidden) return; }, 60000);
 })();

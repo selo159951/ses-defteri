@@ -220,7 +220,7 @@ def rename_person(pid: str, name: str) -> dict:
 
 
 def set_person_info(pid: str, title: str = "", note: str = "") -> dict:
-    """Optional title ("Proje yöneticisi") and a short note; the AI assistant knows people by these."""
+    """Optional title ("Proje yöneticisi") and a short note."""
     with _lock:
         p = _read(pid)
         p["title"] = str(title or "").strip()[:80]

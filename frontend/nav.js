@@ -16,7 +16,7 @@
   };
 
   // which page is open -> which menu item is lit
-  const ITEMS = [["assistant", "assistantBtn"], ["people", "peopleBtn"], ["settings", "settingsBtn"], ["system", "sysBtn"]];
+  const ITEMS = [["people", "peopleBtn"], ["settings", "settingsBtn"], ["system", "sysBtn"]];
   function mark() {
     const open = ITEMS.find(([page]) => { const e = $(page); return e && !e.hidden; });
     const id = open ? open[1] : "homeBtn";
